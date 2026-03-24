@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+target/
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/settings.json
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary test artifacts
+.tmp/
+test_output/sandbox/
+
+# FAIL reports are transient handoffs — never committed
+docs/scenario-test-plan/test-artifacts/FAIL_*.md

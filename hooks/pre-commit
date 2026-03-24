@@ -1,0 +1,54 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────
+# Pre-commit hook — SOW enforcement
+# ─────────────────────────────────────────────────────────────────────
+# Ensures a Statement of Work exists in docs/work-current/ when
+# committing on a feature/* or bugfix/* branch.
+#
+# Install: git config core.hooksPath hooks/
+# Bypass:  git commit --no-verify
+# ─────────────────────────────────────────────────────────────────────
+
+BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
+
+# Only enforce on feature/ and bugfix/ branches
+case "$BRANCH" in
+    feature/*|bugfix/*)
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+
+# Check for SOW files in docs/work-current/ (exclude README.md)
+SOW_DIR="docs/work-current"
+SOW_COUNT=0
+if [ -d "$SOW_DIR" ]; then
+    SOW_COUNT=$(find "$SOW_DIR" -maxdepth 1 -name '*.md' ! -name 'README.md' -type f | wc -l)
+fi
+
+if [ "$SOW_COUNT" -eq 0 ]; then
+    echo ""
+    echo "┌─────────────────────────────────────────────────────────────┐"
+    echo "│  ❌  SOW ENFORCEMENT: No Statement of Work found            │"
+    echo "├─────────────────────────────────────────────────────────────┤"
+    echo "│                                                             │"
+    echo "│  You are committing on branch: $BRANCH"
+    echo "│                                                             │"
+    echo "│  Non-trivial work on feature/* or bugfix/* branches         │"
+    echo "│  requires a Statement of Work in docs/work-current/         │"
+    echo "│  BEFORE implementation begins.                              │"
+    echo "│                                                             │"
+    echo "│  To create one:                                             │"
+    echo "│    cp docs/templates/SOW.template.md \\                     │"
+    echo "│       docs/work-current/<short-name>.md                     │"
+    echo "│                                                             │"
+    echo "│  To bypass (emergency only):                                │"
+    echo "│    git commit --no-verify                                   │"
+    echo "│                                                             │"
+    echo "└─────────────────────────────────────────────────────────────┘"
+    echo ""
+    exit 1
+fi
+
+exit 0

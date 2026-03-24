@@ -1,0 +1,87 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────
+# Pre-push hook — test evidence tagging enforcement
+# ─────────────────────────────────────────────────────────────────────
+# Warns (does not block) when pushing commits to master/main that lack
+# a test-evidence tag (scenario-pass/*, sow-done/*, unit-tests-only/*,
+# no-tests-needed/*).
+#
+# AI agents MUST treat this warning as a hard error and add the
+# missing tag before pushing. Humans may proceed at their discretion.
+#
+# Install: git config core.hooksPath hooks/
+# Bypass:  git push --no-verify
+# ─────────────────────────────────────────────────────────────────────
+
+remote="$1"
+url="$2"
+
+# Check pushes to master or main
+while read local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/master|refs/heads/main)
+            ;;
+        *)
+            continue
+            ;;
+    esac
+
+    # Skip delete pushes
+    if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+        continue
+    fi
+
+    # Determine the commit range being pushed
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        # New branch push — check HEAD commit only
+        range="$local_sha"
+    else
+        range="$remote_sha..$local_sha"
+    fi
+
+    # Get the list of commits being pushed
+    commits=$(git rev-list "$range" 2>/dev/null)
+    if [ -z "$commits" ]; then
+        continue
+    fi
+
+    # Check if ANY of the pushed commits have a test-evidence tag
+    has_evidence=0
+    for commit in $commits; do
+        tags=$(git tag --points-at "$commit" 2>/dev/null)
+        for tag in $tags; do
+            case "$tag" in
+                scenario-pass/*|sow-done/*|unit-tests-only/*|no-tests-needed/*)
+                    has_evidence=1
+                    break 2
+                    ;;
+            esac
+        done
+    done
+
+    if [ "$has_evidence" -eq 0 ]; then
+        echo ""
+        echo "┌─────────────────────────────────────────────────────────────┐"
+        echo "│  ⚠️  TEST EVIDENCE WARNING: No test-evidence tag found      │"
+        echo "├─────────────────────────────────────────────────────────────┤"
+        echo "│                                                             │"
+        echo "│  Pushing to master/main without a test-evidence tag.        │"
+        echo "│  AI agents: this is a HARD ERROR — add a tag first.         │"
+        echo "│                                                             │"
+        echo "│  Required tag types (pick one):                             │"
+        echo "│    scenario-pass/YYYYMMDD-HHMM   (scenario test passed)     │"
+        echo "│    sow-done/<short-name>         (SOW completed)            │"
+        echo "│    unit-tests-only/YYYYMMDD-desc (unit tests only)          │"
+        echo "│    no-tests-needed/YYYYMMDD-desc (docs/config only)         │"
+        echo "│                                                             │"
+        echo "│  Example:                                                   │"
+        echo "│    git tag no-tests-needed/20260319-docs-update             │"
+        echo "│    git push origin master --tags                            │"
+        echo "│                                                             │"
+        echo "└─────────────────────────────────────────────────────────────┘"
+        echo ""
+        # WARNING only — does not block. AI agents must treat as error.
+    fi
+done
+
+exit 0
